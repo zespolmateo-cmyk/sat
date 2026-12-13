@@ -1,0 +1,44 @@
+name: Build Mateo Saturation Pro (Windows VST3)
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure (CMake + JUCE 8.0.9)
+        run: cmake -B build -A x64
+
+      - name: Build Release
+        run: cmake --build build --config Release --parallel
+
+      - name: Package VST3 + Standalone
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item -Recurse "build/MateoSaturationPro_artefacts/Release/VST3/Mateo Saturation Pro.vst3" dist/
+          Copy-Item "build/MateoSaturationPro_artefacts/Release/Standalone/Mateo Saturation Pro.exe" dist/
+          Copy-Item README.md dist/
+
+      - name: Build installer (Inno Setup)
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+          }
+          & $iscc "installer\MateoSaturationPro.iss"
+
+      - name: Upload plugin
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mateo-Saturation-Pro-Windows-VST3
+          path: dist
